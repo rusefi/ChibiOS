@@ -287,7 +287,7 @@ struct port_context {
  *
  * @return              The critical section status.
  */
-#define port_get_lock_status() 0U
+#define port_get_lock_status() port_get_irq_status()
 
 /**
  * @brief   Determines if in a critical section.
