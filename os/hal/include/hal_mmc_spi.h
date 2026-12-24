@@ -60,6 +60,23 @@
 #endif
 
 /**
+ * @brief   Use low-speed SPI receives for long card busy waits.
+ * @note    Requires DMA-accessible driver storage and an SPI driver that
+ *          sends 0xFF on receive and can change speed with CS asserted.
+ */
+#if !defined(MMC_USE_DMA_POLLING) || defined(__DOXYGEN__)
+#define MMC_USE_DMA_POLLING             FALSE
+#endif
+
+/**
+ * @brief   Bytes per DMA poll at the initialization clock.
+ * @note    Four bytes at 328125 Hz take about 98 microseconds.
+ */
+#if !defined(MMC_DMA_POLL_SIZE) || defined(__DOXYGEN__)
+#define MMC_DMA_POLL_SIZE               4U
+#endif
+
+/**
  * @brief   Mutual exclusion on the SPI bus.
  */
 #if !defined(MMC_USE_MUTUAL_EXCLUSION) || defined(__DOXYGEN__)
@@ -77,6 +94,11 @@
 
 #if (MMC_USE_MUTUAL_EXCLUSION == TRUE) && (SPI_USE_MUTUAL_EXCLUSION == FALSE)
 #error "MMC_USE_MUTUAL_EXCLUSION requires SPI_USE_MUTUAL_EXCLUSION"
+#endif
+
+#if (MMC_USE_DMA_POLLING == TRUE) &&                                       \
+    ((MMC_DMA_POLL_SIZE < 1U) || (MMC_DMA_POLL_SIZE > MMC_BUFFER_SIZE))
+#error "MMC_DMA_POLL_SIZE must be between 1 and MMC_BUFFER_SIZE"
 #endif
 
 /*===========================================================================*/

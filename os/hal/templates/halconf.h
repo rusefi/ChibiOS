@@ -358,6 +358,20 @@
 #endif
 
 /**
+ * @brief   Use low-speed SPI receives for long card busy waits.
+ */
+#if !defined(MMC_USE_DMA_POLLING) || defined(__DOXYGEN__)
+#define MMC_USE_DMA_POLLING                 FALSE
+#endif
+
+/**
+ * @brief   Bytes per DMA poll at the initialization clock.
+ */
+#if !defined(MMC_DMA_POLL_SIZE) || defined(__DOXYGEN__)
+#define MMC_DMA_POLL_SIZE                   4U
+#endif
+
+/**
  * @brief   Mutual exclusion on the SPI bus.
  */
 #if !defined(MMC_USE_MUTUAL_EXCLUSION) || defined(__DOXYGEN__)
