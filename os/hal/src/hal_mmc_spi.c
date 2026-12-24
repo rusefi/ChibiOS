@@ -250,6 +250,14 @@ static bool mmc_write(void *instance, uint32_t startblk,
       break;
     }
 
+#if MMC_USE_DMA_POLLING == TRUE
+    /* A failed DMA poll leaves the card in the sequential write state.
+       Sending the stop token must not hide the failed block.*/
+    if (n != 0U) {
+      break;
+    }
+#endif
+
     err = HAL_SUCCESS;
   } while (false);
 
@@ -324,6 +332,38 @@ static bool mmc_wait_idle(MMCDriver *mmcp) {
   }
 
   /* Looks like it is a long wait.*/
+#if MMC_USE_DMA_POLLING == TRUE
+  SPIDriver *spip = mmcp->config->spip;
+  const SPIConfig *saved = spip->config;
+  const SPIConfig *slow = mmcp->config->lscfg;
+  systime_t start = osalOsGetSystemTimeX();
+  bool result = HAL_FAILED;
+
+  /* Keep CS asserted. During initialization we are already at low speed.*/
+  if ((saved == slow) || (spiStart(spip, slow) == HAL_RET_SUCCESS)) {
+    do {
+#if defined(HAL_LLD_SELECT_SPI_V2)
+      if (spiReceive(spip, MMC_DMA_POLL_SIZE, mmcp->buffer) != MSG_OK) {
+        break;
+      }
+#else
+      spiReceive(spip, MMC_DMA_POLL_SIZE, mmcp->buffer);
+#endif
+      /* Once ready the card keeps returning 0xFF until the next command
+         or data token, so only the final byte matters.*/
+      if (mmcp->buffer[MMC_DMA_POLL_SIZE - 1U] == 0xFFU) {
+        result = HAL_SUCCESS;
+        break;
+      }
+    } while (osalTimeDiffX(start, osalOsGetSystemTimeX()) <
+             OSAL_MS2I(MMC_IDLE_TIMEOUT_MS));
+  }
+
+  if ((saved != slow) && (spiStart(spip, saved) != HAL_RET_SUCCESS)) {
+    return HAL_FAILED;
+  }
+  return result;
+#else
   i = 0U;
   do {
     (void) spiReceiveSmall(mmcp->config->spip, 1U, mmcp->buffer);
@@ -336,6 +376,7 @@ static bool mmc_wait_idle(MMCDriver *mmcp) {
   } while (++i < (unsigned)MMC_IDLE_TIMEOUT_MS);
 
   return HAL_FAILED;
+#endif
 }
 
 /**
